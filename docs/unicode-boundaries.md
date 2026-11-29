@@ -52,6 +52,59 @@ and constant-sized suffix state. The returned strings still allocate storage
 proportional to the source, as existing text queries do. There is no persistent
 segmentation cache, runtime download or new linked library.
 
+## Word movement
+
+`zdraw textword association text byte-offset` returns the nearest default
+Unicode word boundary on **each side** of a caret. Offsets count original UTF-8
+bytes from zero. At a boundary, another call advances to the next distinct
+boundary in the requested direction.
+
+```zsh
+typeset -A edge
+text=$'e\u0301cole👩‍🔬東京'
+zdraw textword edge "$text" 7 || return $?
+# previous_byte=0  next_byte=18  unicode_version=17.0.0
+```
+
+For this text, moving forward from zero visits **7, 18, 21, 24**. Moving
+backward from 24 visits **21, 18, 7, 0**. A position anywhere inside the emoji,
+including a UTF-8 continuation byte, returns 7 and 18. At the start,
+`previous_byte` stays zero. At the end, `next_byte` stays at the byte length.
+Both fields are zero for empty text.
+
+The query uses the default word rules from [UAX #29 revision 47](https://www.unicode.org/reports/tr29/tr29-47.html#Word_Boundary_Rules).
+It accepts all UTF-8 scalar values, including NUL, line breaks and leading
+combining marks. Whitespace and punctuation have boundaries of their own.
+Editors choose which stops to skip and can tailor punctuation or identifiers.
+
+The `word_boundaries` member of `zdraw_features` advertises compiled support.
+As with the grapheme query, the active locale must be UTF-8 and the shell must
+have `MULTIBYTE` enabled. A successful call replaces the ordinary writable
+association with `previous_byte`, `next_byte` and `unicode_version`. Status
+**2** means word segmentation is unavailable. Status **1** covers invalid
+destinations, malformed UTF-8 anywhere in the text, inputs over 1,048,576 bytes
+and offsets outside the decimal range from zero through the byte length.
+Failures preserve the destination. The query works before initialization,
+during a session or suspension, and after cleanup. It uses no terminal I/O.
+
+Each call scans the supplied text in linear time with constant auxiliary
+storage. The checked-in [Unicode 17 word conformance vectors](../tests/unicode/WordBreakTest.txt)
+exercise the public command at every byte offset in all 1,944 cases.
+
+### Comparison with Podex and GNU libunistring
+
+With Podex revision `a65ea73` in psh 1.0.0-rc4 on Linux in `C.UTF-8`,
+its existing `unicode_word_length` helper visits the same stops in both
+directions for the example above and for the flag `🇳🇴`. For `can't`, Podex
+moves forward to bytes 3, 4 and 5. The Unicode default moves directly to 5.
+An editor preserving the Podex behavior can apply its ASCII punctuation rule
+to the returned range.
+
+As an independent comparison, GNU libunistring 1.4.1's `u8_wordbreaks` on
+Linux returned the same byte boundaries on these three examples and all 1,944
+official cases. The module uses its checked-in table. Its build and tests run
+independently of both Podex and libunistring.
+
 ## Boundary definition and width
 
 The engine implements Unicode 17.0.0 extended grapheme boundaries from
@@ -171,10 +224,11 @@ the user's existing terminal or desktop.
 
 ## Data provenance and regeneration
 
-The generated table is checked in at
-[`zdraw_grapheme_data.h`](../Src/Modules/zdraw_grapheme_data.h), with the complete
+The generated tables are checked in as
+[`zdraw_grapheme_data.h`](../Src/Modules/zdraw_grapheme_data.h) and
+[`zdraw_word_data.h`](../Src/Modules/zdraw_word_data.h), each with the complete
 Unicode data license. [Source URLs and SHA-256 digests](../tests/unicode/sources.json)
-pin GraphemeBreakProperty, DerivedCoreProperties, emoji-data and the conformance
+pin GraphemeBreakProperty, WordBreakProperty, DerivedCoreProperties, emoji-data and the conformance
 vectors. [Unicode's license](../tests/unicode/LICENSE.txt) covers that data; the
 original zdraw engine uses the module's existing license.
 
@@ -187,4 +241,4 @@ ZSH_BUILD_ROOT=/path/to/zsh-5.9.2 make test
 Normal builds use only the checked-in headers. Regeneration needs Python's
 standard library and the pinned downloads (or an already populated `--cache`).
 Updating the Unicode version is an explicit data-and-tests change. The generated
-header dependencies and additive Zsh integration patch include both headers.
+header dependencies and additive Zsh integration patch include the generated tables.

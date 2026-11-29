@@ -45,6 +45,7 @@ xitem(tt(zdraw) tt(resourceinfo) var(association))
 xitem(tt(zdraw) tt(raster) var(operation) var(name) [ var(arguments) ... ])
 xitem(tt(zdraw) tt(textinfo) var(association) var(text) [ var(columns) [ var(policy) ] ])
 xitem(tt(zdraw) tt(textpos) var(association) var(text) tt(column)|tt(byte) var(offset) [ var(policy) ])
+xitem(tt(zdraw) tt(textword) var(association) var(text) var(byte-offset))
 xitem(tt(zdraw) tt(textpolicy) var(association) [ var(policy) ])
 xitem(tt(zdraw) tt(textwrap) var(association) var(text) var(columns))
 xitem(tt(zdraw) tt(truecolor) tt(on)|tt(off))
@@ -84,7 +85,7 @@ xitem(tt(zdraw) tt(restyle) var(targetwin) var(row) var(column) var(rows) var(co
 xitem(tt(zdraw) tt(fill) var(targetwin) var(row) var(column) var(rows) var(columns) var(style) var(tile))
 item(tt(zdraw) tt(resize) var(height) var(width) [ tt(endwin) | tt(nosave) | tt(endwin_nosave) ])(
 Manipulate curses windows. Except for tt(geometry), tt(colorinfo), tt(resourceinfo), tt(textinfo),
-tt(textpos), tt(textwrap), tt(capabilities) and the headless tt(raster)
+tt(textpos), tt(textword), tt(textwrap), tt(capabilities) and the headless tt(raster)
 operations described below, uses of
 this command should be
 bracketed by `tt(zdraw init)' to initialise use of curses, and
@@ -558,6 +559,22 @@ locale or tt(MULTIBYTE) being unset causes non-ASCII text to fail with status 1.
 Measurement is independent of wide curses support and does not enforce curses'
 complex-character storage limit.  The query does not initialize curses, allocate
 colors, read input, change terminal modes or emit terminal output.
+
+The subcommand tt(textword) finds the previous and next default Unicode word
+boundaries around a decimal offset in the original UTF-8 bytes. The result
+association contains tt(previous_byte), tt(next_byte) and tt(unicode_version)
+(17.0.0). At an exact boundary each direction moves to a distinct boundary
+if one exists. At byte zero the previous position is zero. At the byte length
+the next position is the byte length. Both are zero for empty text. Any byte
+inside a word segment, including a continuation byte, yields its two edges.
+
+Check tt(word_boundaries) for compiled support. The query accepts all Unicode
+scalar values, including controls, before initialization, during suspension and
+after cleanup. Status 2 means the build, locale or tt(MULTIBYTE) setting does
+not support the query. Status 1 indicates invalid UTF-8, input over 1048576
+bytes, an invalid byte offset or an invalid destination. Failed queries
+preserve the association. Applications control whitespace skipping and
+punctuation tailoring.
 
 The subcommand tt(textpos) takes an association, text, the literal tt(column) or
  tt(byte), and a nonnegative decimal offset. It returns the complete clipping
@@ -1836,6 +1853,8 @@ sitem(tt(styled_spans))(Single-row styled text batching.)
 sitem(tt(clipped_spans))(Styled-span drawing with one column budget.)
 sitem(tt(textinfo))(Headless text measurement and prefix clipping.)
 sitem(tt(text_wrapping))(Bounded headless column wrapping with original source ranges.)
+sitem(tt(word_boundaries))(Unicode 17.0.0 default word movement in original UTF-8
+bytes through tt(textword). Requires UTF-8 and tt(MULTIBYTE) at runtime.)
 sitem(tt(grapheme_boundaries))(Optional Unicode 17.0.0 terminal grapheme profile
 for tt(textinfo) and tt(textpos); requires UTF-8 and tt(MULTIBYTE) at runtime.)
 sitem(tt(text_policy))(Headless width-policy discovery.)

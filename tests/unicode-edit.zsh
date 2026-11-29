@@ -16,6 +16,10 @@ if [[ $2 == unavailable ]]; then
   (( $? == 2 )) || fail 'unsupported status'
   zdraw textinfo p abc 2 grapheme
   (( $? == 2 )) || fail 'unsupported clip'
+  (( ! ${zdraw_features[(Ie)word_boundaries]} )) || fail 'word feature advertised'
+  p=(sentinel yes)
+  zdraw textword p abc 0
+  (( $? == 2 )) && [[ $p[sentinel] == yes ]] || fail 'unsupported word query'
   print -r -- 'UNICODE EDIT PASS'
   exit 0
 fi
@@ -86,4 +90,26 @@ reject zdraw textinfo p abc 1 bad
 typeset huge=${(pl:1048577::x:):-}
 reject zdraw textpos p "$huge" byte 0 grapheme
 [[ $p[sentinel] == yes ]] || fail 'byte bound assignment'
+# A failed movement query must preserve the caller's last good result.
+word_error() {
+  local expected=$1
+  shift
+  zdraw textword "$@" 2>/dev/null
+  (( $? == expected )) && [[ $p[sentinel] == yes ]] || fail 'word error contract'
+}
+for key in -1 1x 4 2147483648; do word_error 1 p abc "$key"; done
+for key in $'\xff' $'\xc0\x80' $'\xed\xa0\x80' $'\xf4\x90\x80\x80' $'\xe2\x82'; do
+  word_error 1 p "a b $key" 0
+done
+word_error 1 p "$huge" 0
+word_error 1 'p[bad]' abc 1
+typeset -Ar frozen=(sentinel yes)
+word_error 1 frozen abc 1
+word_error 1 key abc 1
+[[ $frozen[sentinel] == yes ]] || fail 'readonly destination'
+() { local LC_ALL=C; word_error 2 p abc 0; }
+() { setopt localoptions nomultibyte; word_error 2 p abc 0; }
+# A full MiB is valid. All of it is one default word.
+check zdraw textword p "${huge[2,-1]}" 42
+[[ $p[previous_byte] == 0 && $p[next_byte] == 1048576 ]] || fail 'word byte limit'
 print -r -- 'UNICODE EDIT PASS'

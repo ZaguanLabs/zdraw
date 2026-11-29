@@ -9,6 +9,11 @@ check() { "$@" || fail "$*"; }
 typeset -A zdraw_ui_input zdraw_ui_theme snap
 typeset -a pos
 check zdraw-ui-theme dark mono
+word_edges() {
+  local -A edge
+  check zdraw textword edge $'e\u0301cole👩‍🔬東京' 7
+  [[ $edge[previous_byte] == 0 && $edge[next_byte] == 18 ]] || fail 'word movement'
+}
 check zdraw init
 {
   check zdraw addwin sample 4 20 1 1
@@ -33,7 +38,20 @@ check zdraw init
   check zdraw-input sample 3 0 3 focus
   check zdraw position sample pos
   [[ $pos[1] == 3 && $pos[2] == 19 ]] || fail cursor
+  word_edges
+  check zdraw delwin sample
+  if (( ${zdraw_features[(Ie)resize]} )); then
+    check zdraw resize 12 18
+    word_edges
+  fi
+  if (( ${zdraw_features[(Ie)suspend_resume]} )); then
+    check zdraw suspend
+    word_edges
+    check zdraw resume
+    word_edges
+  fi
 } always {
   zdraw end || exit 1
 }
+word_edges
 print -r -- 'UNICODE DRAW PASS'

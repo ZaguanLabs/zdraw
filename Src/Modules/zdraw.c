@@ -64,6 +64,7 @@
 #if defined(MULTIBYTE_SUPPORT) && defined(HAVE_NL_LANGINFO) && defined(CODESET)
 # define ZDRAW_GRAPHEME 1
 # include "zdraw_grapheme.h"
+# include "zdraw_word_data.h"
 #endif
 
 #if defined(HAVE_SETCCHAR) && defined(HAVE_GETCCHAR) && defined(HAVE_WADD_WCHNSTR) && \
@@ -5540,6 +5541,25 @@ invalid:
 }
 
 
+#ifdef ZDRAW_GRAPHEME
+static int
+zdraw_unicode_input(const char *nam, const char *text)
+{
+    const char *codeset = nl_langinfo(CODESET);
+    size_t bytes = 0;
+    if (!isset(MULTIBYTE) || (strcmp(codeset, "UTF-8") && strcmp(codeset, "UTF8")))
+        return 2;
+    while (*text) {
+        if (++bytes > ZDRAW_SAFE_BYTES) {
+            zwarnnam(nam, "Unicode text exceeds the one-MiB byte limit");
+            return 1;
+        }
+        if (*text++ == Meta) text++;
+    }
+    return 0;
+}
+#endif
+
 /* Explicit per-call policy; never change the shell locale or module defaults.
  * The optional Unicode policy has a one-MiB original-byte bound. */
 static int
@@ -5560,20 +5580,7 @@ zdraw_text_policy(const char *nam, const char *policy, char *text, int *grapheme
         return 2;
     }
 #ifdef ZDRAW_GRAPHEME
-    {
-        const char *codeset = nl_langinfo(CODESET);
-        size_t bytes = 0;
-        if (!isset(MULTIBYTE) || (strcmp(codeset, "UTF-8") && strcmp(codeset, "UTF8")))
-            return 2;
-        while (*text) {
-            if (++bytes > ZDRAW_SAFE_BYTES) {
-                zwarnnam(nam, "grapheme text exceeds the one-MiB byte limit");
-                return 1;
-            }
-            if (*text++ == Meta) text++;
-        }
-        return 0;
-    }
+    return zdraw_unicode_input(nam, text);
 #else
     (void)text;
     return 2;
@@ -5856,6 +5863,198 @@ zccmd_textpos(const char *nam, char **args)
     return !sethparam(args[0], zdraw_list_array(info)) || (errflag & ERRFLAG_ERROR);
 }
 
+#ifdef ZDRAW_GRAPHEME
+/* Advance over one scalar in Zsh's metafied UTF-8. Keep controls, including
+ * metafied NUL, and reject non-scalars even if libc accepts their encoding. */
+static int
+zdraw_word_read(const char **text)
+{
+    wint_t wc;
+    int len = mb_metacharlenconv(*text, &wc);
+    unsigned int lo = 0, hi = sizeof(zdraw_word_ranges) / sizeof(zdraw_word_ranges[0]);
+
+    if (len <= 0 || wc == WEOF || (unsigned int)wc > 0x10ffff ||
+        (wc >= 0xd800 && wc <= 0xdfff))
+        return -1;
+    *text += len;
+    while (lo < hi) {
+        unsigned int mid = lo + (hi - lo) / 2;
+        const struct zdraw_word_range *range = &zdraw_word_ranges[mid];
+        if ((unsigned int)wc < range->first)
+            hi = mid;
+        else if ((unsigned int)wc > range->last)
+            lo = mid + 1;
+        else
+            return range->props;
+    }
+    return ZDW_Other;
+}
+
+static int
+zdraw_word_ignored(int prop)
+{
+    return prop == ZDW_Extend || prop == ZDW_Format || prop == ZDW_ZWJ;
+}
+
+/* Only punctuation rules need right context. Each lookahead skips at most
+ * one run of ignored scalars, so the complete scan remains linear. */
+static int
+zdraw_word_following(const char *text)
+{
+    while (*text) {
+        int props = zdraw_word_read(&text);
+        if (props < 0)
+            break;  /* The main scan reports the malformed suffix. */
+        if (!zdraw_word_ignored(props & ZDW_CLASS_MASK))
+            return props & ZDW_CLASS_MASK;
+    }
+    return ZDW_Other;
+}
+
+static int
+zdraw_word_letter(int prop)
+{
+    return prop == ZDW_ALetter || prop == ZDW_Hebrew_Letter;
+}
+
+static int
+zdraw_word_midletter(int prop)
+{
+    return prop == ZDW_MidLetter || prop == ZDW_MidNumLet || prop == ZDW_Single_Quote;
+}
+
+static int
+zdraw_word_midnum(int prop)
+{
+    return prop == ZDW_MidNum || prop == ZDW_MidNumLet || prop == ZDW_Single_Quote;
+}
+
+static int
+zdraw_word_newline(int prop)
+{
+    return prop == ZDW_CR || prop == ZDW_LF || prop == ZDW_Newline;
+}
+
+struct zdraw_word_state {
+    int raw_left, before, left, ri_odd;
+};
+
+/* raw_left is the immediate predecessor. before and left omit WB4's ignored
+ * scalars for the later rules. Class Other also serves as missing context. */
+static int
+zdraw_word_break(const struct zdraw_word_state *s, int props, const char *tail)
+{
+    int right = props & ZDW_CLASS_MASK, left = s->left;
+    int lletter = zdraw_word_letter(left), rletter = zdraw_word_letter(right);
+    int lword = lletter || left == ZDW_Numeric || left == ZDW_Katakana;
+    int rword = rletter || right == ZDW_Numeric || right == ZDW_Katakana;
+
+    /* WB3-4 apply to adjacent source scalars, before ignoring anything. */
+    if (s->raw_left == ZDW_CR && right == ZDW_LF)
+        return 0;
+    if (zdraw_word_newline(s->raw_left) || zdraw_word_newline(right))
+        return 1;
+    if (s->raw_left == ZDW_ZWJ && (props & ZDW_PICTOGRAPHIC))
+        return 0;
+    if (s->raw_left == ZDW_WSegSpace && right == ZDW_WSegSpace)
+        return 0;
+    if (zdraw_word_ignored(right))
+        return 0;
+
+    /* WB5-7c: letters and internal punctuation. */
+    if (lletter && rletter)
+        return 0;
+    if (left == ZDW_Hebrew_Letter && right == ZDW_Single_Quote)
+        return 0;
+    if (lletter && zdraw_word_midletter(right) &&
+        zdraw_word_letter(zdraw_word_following(tail)))
+        return 0;
+    if (rletter && zdraw_word_midletter(left) && zdraw_word_letter(s->before))
+        return 0;
+    if (left == ZDW_Hebrew_Letter && right == ZDW_Double_Quote &&
+        zdraw_word_following(tail) == ZDW_Hebrew_Letter)
+        return 0;
+    if (s->before == ZDW_Hebrew_Letter && left == ZDW_Double_Quote &&
+        right == ZDW_Hebrew_Letter)
+        return 0;
+
+    /* WB8-12: numbers, adjacent letters and internal numeric punctuation. */
+    if ((left == ZDW_Numeric && (right == ZDW_Numeric || rletter)) ||
+        (lletter && right == ZDW_Numeric))
+        return 0;
+    if (s->before == ZDW_Numeric && zdraw_word_midnum(left) && right == ZDW_Numeric)
+        return 0;
+    if (left == ZDW_Numeric && zdraw_word_midnum(right) &&
+        zdraw_word_following(tail) == ZDW_Numeric)
+        return 0;
+
+    /* WB13-16: Katakana, connectors and regional-indicator pairs. */
+    if (left == ZDW_Katakana && right == ZDW_Katakana)
+        return 0;
+    if ((right == ZDW_ExtendNumLet && (lword || left == ZDW_ExtendNumLet)) ||
+        (left == ZDW_ExtendNumLet && rword))
+        return 0;
+    if (s->ri_odd && right == ZDW_Regional_Indicator)
+        return 0;
+    return 1;
+}
+#endif
+
+static int
+zccmd_textword(const char *nam, char **args)
+{
+    int offset;
+#ifdef ZDRAW_GRAPHEME
+    struct zdraw_word_state state = {0};
+    const char *text = args[1];
+    int bytes = 0, previous = 0, next = -1, result;
+    LinkList info;
+#endif
+    if (zdraw_association(nam, args[0]))
+        return 1;
+    if (zdraw_nonnegative(args[2], &offset)) {
+        zwarnnam(nam, "textword expects a nonnegative decimal byte offset");
+        return 1;
+    }
+#ifdef ZDRAW_GRAPHEME
+    result = zdraw_unicode_input(nam, text);
+    if (result) return result;
+    MB_METACHARINIT();
+    while (*text) {
+        const char *start = text;
+        int props = zdraw_word_read(&text);
+        int right = props & ZDW_CLASS_MASK;
+        if (props < 0) {
+            zwarnnam(nam, "textword expects valid UTF-8");
+            return 1;
+        }
+        if (next < 0 && zdraw_word_break(&state, props, text)) {
+            if (bytes < offset) previous = bytes;
+            if (bytes > offset) next = bytes;
+        }
+        if (!zdraw_word_ignored(right)) {
+            state.before = state.left;
+            state.left = right;
+            state.ri_odd = right == ZDW_Regional_Indicator && !state.ri_odd;
+        }
+        state.raw_left = right;
+        bytes += ztrsub(text, start);
+    }
+    if (offset > bytes) {
+        zwarnnam(nam, "textword offset is past the end of the text");
+        return 1;
+    }
+    info = newlinklist();
+    zdraw_colorinfo_value(info, "previous_byte", previous);
+    zdraw_colorinfo_value(info, "next_byte", next < 0 ? bytes : next);
+    addlinknode(info, "unicode_version");
+    addlinknode(info, ZDRAW_WORD_VERSION);
+    return !sethparam(args[0], zdraw_list_array(info)) || (errflag & ERRFLAG_ERROR);
+#else
+    return 2;
+#endif
+}
+
 #define ZDRAW_WRAP_BYTES 1048576
 #define ZDRAW_WRAP_LINES 4096
 
@@ -6063,6 +6262,7 @@ bin_zdraw(char *nam, char **args, UNUSED(Options ops), UNUSED(int func))
 	{"textinfo", zccmd_textinfo, 2, 4},
         {"textpolicy", zccmd_textpolicy, 1, 2},
         {"textpos", zccmd_textpos, 4, 5},
+        {"textword", zccmd_textword, 3, 3},
         {"textwrap", zccmd_textwrap, 3, 3},
 	{"truecolor", zccmd_truecolor, 1, 1},
 	{"char", zccmd_char, 2, 2},
@@ -6132,7 +6332,7 @@ bin_zdraw(char *nam, char **args, UNUSED(Options ops), UNUSED(int func))
         zcsc->cmd != zccmd_colorinfo && zcsc->cmd != zccmd_colorplan &&
         zcsc->cmd != zccmd_textinfo &&
         zcsc->cmd != zccmd_textpos && zcsc->cmd != zccmd_textpolicy &&
-        zcsc->cmd != zccmd_textwrap) {
+        zcsc->cmd != zccmd_textword && zcsc->cmd != zccmd_textwrap) {
         zwarnnam(nam, "resume the suspended session first");
         return 1;
     }
@@ -6157,7 +6357,7 @@ bin_zdraw(char *nam, char **args, UNUSED(Options ops), UNUSED(int func))
     if (zcsc->cmd != zccmd_init && zcsc->cmd != zccmd_endwin &&
 	zcsc->cmd != zccmd_geometry && zcsc->cmd != zccmd_colorinfo &&
 	zcsc->cmd != zccmd_textinfo && zcsc->cmd != zccmd_textpos &&
-        zcsc->cmd != zccmd_textwrap && zcsc->cmd != zccmd_textpolicy &&
+        zcsc->cmd != zccmd_textword && zcsc->cmd != zccmd_textwrap && zcsc->cmd != zccmd_textpolicy &&
         zcsc->cmd != zccmd_capabilities &&
         zcsc->cmd != zccmd_resourceinfo && zcsc->cmd != zccmd_raster &&
 	!zdraw_getwindowbyname("stdscr")) {
@@ -6242,6 +6442,7 @@ zdraw_featuresgetfn(UNUSED(Param pm))
 #endif
 #ifdef ZDRAW_GRAPHEME
         "grapheme_boundaries",
+        "word_boundaries",
 #endif
         "structured_events",
         "event_poll",

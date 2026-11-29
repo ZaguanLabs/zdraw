@@ -28,6 +28,17 @@ remain bounded ways to display data; they are not a route into image rendering.
 
 ## The hard stop
 
+### Bounded task: Unicode word boundaries, 2026-11-29
+
+The maintainer approved a headless query for word movement in UTF-8 source
+text. Podex uses zdraw's grapheme queries and maintains its own Unicode word
+properties for cursor movement and deletion. The
+[word movement contract](unicode-boundaries.md#word-movement) covers the
+two neighboring byte offsets, Unicode version, resource limit and comparison
+with the application's existing behavior. The task ends at the query, pinned
+conformance data and lifecycle checks. Editors own key bindings, whitespace
+skipping and punctuation tailoring.
+
 ### Bounded exception: RGB raster and box resolve, 2026-09-27
 
 After the rectangle experiment, the maintainer explicitly approved the next

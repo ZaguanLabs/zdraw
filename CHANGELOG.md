@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.5 — 2026-11-29
+
+- Add `zdraw textword` for moving a caret, extending a selection, or deleting
+  a word. A single call returns the previous and next Unicode 17.0.0 word
+  boundaries in original UTF-8 bytes, including when the caret is inside a
+  multibyte character. Editors choose how to handle punctuation and whitespace.
+- Discover support through `word_boundaries` in `zdraw_features`. The query
+  works before terminal initialization, during suspension and after cleanup.
+  [API and example](docs/unicode-boundaries.md#word-movement)
+
+The public command passed all 1,944 Unicode word-break cases at every byte
+offset. All 194 project tests passed locally on Zsh 5.9.2, and the six Unicode
+tests also passed on Zsh 5.8.
+
 ## 0.1.4 — 2026-11-13
 
 - Reduce companion style-resolution overhead while preserving conditional

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate pinned Unicode 17 grapheme properties; normal builds need no network."""
+"""Generate pinned Unicode 17 grapheme and word properties; normal builds need no network."""
 import argparse
 import hashlib
 import json
@@ -7,36 +7,49 @@ from pathlib import Path
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMES = ('Other', 'CR', 'LF', 'Control', 'Extend', 'ZWJ', 'Regional_Indicator',
-         'Prepend', 'SpacingMark', 'L', 'V', 'T', 'LV', 'LVT')
+GRAPHEME_NAMES = ('Other', 'CR', 'LF', 'Control', 'Extend', 'ZWJ', 'Regional_Indicator',
+                  'Prepend', 'SpacingMark', 'L', 'V', 'T', 'LV', 'LVT')
+WORD_NAMES = ('Other', 'CR', 'LF', 'Newline', 'Extend', 'ZWJ', 'Regional_Indicator',
+              'Format', 'Katakana', 'Hebrew_Letter', 'ALetter', 'Single_Quote',
+              'Double_Quote', 'MidNumLet', 'MidLetter', 'MidNum', 'Numeric',
+              'ExtendNumLet', 'WSegSpace')
 
 
-def generate(cache):
-    manifest = json.loads((ROOT / 'tests/unicode/sources.json').read_text())
+def records(cache, manifest, name):
+    path = cache / name
+    record = manifest[name]
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(urllib.request.urlopen(record['url'], timeout=30).read())
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != record['sha256']:
+        raise ValueError(f'Unicode source checksum mismatch: {name}')
+    for line in data.decode().splitlines():
+        fields = [f.strip() for f in line.split('#', 1)[0].split(';')]
+        if len(fields) >= 2:
+            yield fields
+
+
+def generate(cache, manifest, kind):
+    if kind == 'grapheme':
+        names, prefix, tag, ep = GRAPHEME_NAMES, 'ZDG_', 'gcb', 16
+        sources = ('GraphemeBreakProperty.txt', 'emoji-data.txt', 'DerivedCoreProperties.txt')
+    else:
+        names, prefix, tag, ep = WORD_NAMES, 'ZDW_', 'wb', 32
+        sources = ('WordBreakProperty.txt', 'emoji-data.txt')
     props = bytearray(0x110000)
-    for name in ('GraphemeBreakProperty.txt', 'emoji-data.txt', 'DerivedCoreProperties.txt'):
-        path = cache / name
-        record = manifest[name]
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(urllib.request.urlopen(record['url'], timeout=30).read())
-        data = path.read_bytes()
-        if hashlib.sha256(data).hexdigest() != record['sha256']:
-            raise ValueError(f'Unicode source checksum mismatch: {name}')
-        for line in data.decode().splitlines():
-            fields = [f.strip() for f in line.split('#', 1)[0].split(';')]
-            if len(fields) < 2:
-                continue
-            if name == 'GraphemeBreakProperty.txt':
-                value = NAMES.index(fields[1])
-            elif name == 'emoji-data.txt':
+    for name in sources:
+        for fields in records(cache, manifest, name):
+            if name == 'emoji-data.txt':
                 if fields[1] != 'Extended_Pictographic':
                     continue
-                value = 16
-            else:
+                value = ep
+            elif name == 'DerivedCoreProperties.txt':
                 if fields[1] != 'InCB':
                     continue
                 value = {'Consonant': 32, 'Extend': 64, 'Linker': 96}[fields[2]]
+            else:
+                value = names.index(fields[1])
             ends = fields[0].split('..')
             low, high = int(ends[0], 16), int(ends[-1], 16)
             for point in range(low, high + 1):
@@ -48,10 +61,12 @@ def generate(cache):
              ' */']
     license_text = (ROOT / 'tests/unicode/LICENSE.txt').read_text().strip()
     lines += ['/*\n' + '\n'.join((' * ' + line).rstrip() for line in license_text.splitlines()) + '\n */',
-              '#define ZDRAW_GRAPHEME_VERSION "17.0.0"',
-              'enum zdraw_gcb { ' + ', '.join('ZDG_' + n for n in NAMES) + ' };',
-              'struct zdraw_grapheme_range { unsigned int first, last; unsigned char props; };',
-              'static const struct zdraw_grapheme_range zdraw_grapheme_ranges[] = {']
+              f'#define ZDRAW_{kind.upper()}_VERSION "17.0.0"']
+    if kind == 'word':
+        lines += [f'#define ZDW_CLASS_MASK {ep - 1}', f'#define ZDW_PICTOGRAPHIC {ep}']
+    lines += [f'enum zdraw_{tag} {{ ' + ', '.join(prefix + n for n in names) + ' };',
+              f'struct zdraw_{kind}_range {{ unsigned int first, last; unsigned char props; }};',
+              f'static const struct zdraw_{kind}_range zdraw_{kind}_ranges[] = {{']
     first = 0
     for end in range(1, len(props) + 1):
         if end == len(props) or props[end] != props[first]:
@@ -67,13 +82,15 @@ def main():
     parser.add_argument('--cache', type=Path, default=ROOT / '.build/unicode-17.0.0')
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    text = generate(args.cache)
-    target = ROOT / 'Src/Modules/zdraw_grapheme_data.h'
-    if args.check:
-        if target.read_text() != text:
-            raise SystemExit('generated grapheme data differs')
-    else:
-        target.write_text(text)
+    manifest = json.loads((ROOT / 'tests/unicode/sources.json').read_text())
+    for kind in ('grapheme', 'word'):
+        text = generate(args.cache, manifest, kind)
+        target = ROOT / f'Src/Modules/zdraw_{kind}_data.h'
+        if args.check:
+            if target.read_text() != text:
+                raise SystemExit(f'generated {kind} data differs')
+        else:
+            target.write_text(text)
 
 
 if __name__ == '__main__':

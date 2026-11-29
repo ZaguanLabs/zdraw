@@ -81,6 +81,7 @@ unknown, so the application chooses its fallback policy.
 | `clipped_spans` | Styled-span drawing with one shared column budget |
 | `textinfo` | Headless text measurement and prefix clipping; printable ASCII always supported |
 | `grapheme_boundaries` | Optional Unicode 17 boundary policy for text queries and fields |
+| `word_boundaries` | Headless `textword` query for previous and next Unicode word boundaries in UTF-8 bytes |
 | `text_positions` | Headless mapping between source byte offsets and displayed columns |
 | `text_wrapping` | Bounded headless column wrapping with original source ranges |
 | `wide_text` | Locale-based multibyte measurement/clipping, independent of wide curses support |
@@ -420,6 +421,13 @@ locale or `MULTIBYTE` unset, non-ASCII text fails with status 1. `wide_text` is
 independent of `wide_spans`: being able to measure text does not establish that
 the linked curses library can draw it. Measurement does not enforce curses'
 complex-character storage limit; styled drawing does.
+
+### Word boundaries for editing
+
+`zdraw textword association text byte-offset` returns `previous_byte`,
+`next_byte` and `unicode_version`. Check `word_boundaries` in `zdraw_features`
+for compiled support. See the [word movement contract](unicode-boundaries.md#word-movement)
+for endpoint behavior, UTF-8 requirements and a caret movement example.
 
 ### Shared grapheme-safe native width policy
 
