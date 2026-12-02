@@ -64,11 +64,17 @@ def generate(cache, manifest, kind):
               f'#define ZDRAW_{kind.upper()}_VERSION "17.0.0"']
     if kind == 'word':
         lines += [f'#define ZDW_CLASS_MASK {ep - 1}', f'#define ZDW_PICTOGRAPHIC {ep}']
-    lines += [f'enum zdraw_{tag} {{ ' + ', '.join(prefix + n for n in names) + ' };',
-              f'struct zdraw_{kind}_range {{ unsigned int first, last; unsigned char props; }};',
-              f'static const struct zdraw_{kind}_range zdraw_{kind}_ranges[] = {{']
+    lines.append(f'enum zdraw_{tag} {{ ' + ', '.join(prefix + n for n in names) + ' };')
     first = 0
-    for end in range(1, len(props) + 1):
+    if kind == 'word':
+        lines.append('static const unsigned char zdraw_word_ascii[128] = {')
+        for start in range(0, 128, 16):
+            lines.append('    ' + ', '.join(str(value) for value in props[start:start + 16]) + ',')
+        lines.append('};')
+        first = 128
+    lines += [f'struct zdraw_{kind}_range {{ unsigned int first, last; unsigned char props; }};',
+              f'static const struct zdraw_{kind}_range zdraw_{kind}_ranges[] = {{']
+    for end in range(first + 1, len(props) + 1):
         if end == len(props) or props[end] != props[first]:
             if props[first]:
                 lines.append('    {0x%x, 0x%x, %d},' % (first, end - 1, props[first]))

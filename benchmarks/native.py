@@ -20,6 +20,8 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 WORKLOADS = ('textinfo', 'textinfo-long', 'textinfo-unicode', 'textpos-long',
              'grapheme-long', 'safe-query-long', 'safe-query-unicode', 'wrap-long',
+             'word-short', 'word-long-start', 'word-long-end',
+             'word-unicode-start', 'word-unicode-end',
              'spans', 'spans-distinct', 'spans-unicode', 'clip-long', 'safe-spans-unicode',
              'prepare', 'prepared', 'fill', 'snapshot', 'lookup')
 

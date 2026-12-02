@@ -71,6 +71,10 @@ if [[ $mode == wide ]]; then
   [[ $info[text] == '' && $info[remainder] == 界a && $info[width] == 0 ]] || fail 'skipped non-fitting wide character'
   check zdraw textinfo info $' \u0301x' 1
   [[ $info[text] == $' \u0301' && $info[remainder] == x ]] || fail 'space with mark'
+  check zdraw textinfo info $'abce\u0301界' 3
+  [[ $info[text] == abc && $info[remainder] == $'e\u0301界' ]] || fail 'clipped ASCII prefix with mark'
+  check zdraw textinfo info $'abce\u0301界' 4
+  [[ $info[text] == $'abce\u0301' && $info[remainder] == 界 ]] || fail 'exact ASCII prefix with mark'
   check zdraw textinfo info 'ă界' 1
   [[ $info[text] == ă && $info[remainder] == 界 ]] || fail 'metafied UTF-8 preservation'
   # Measurement has no curses complex-character storage limit.

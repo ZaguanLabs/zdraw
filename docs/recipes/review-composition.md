@@ -12,6 +12,11 @@ rows. Status stays in place while the changes scroll. A single theme change
 restyles the selection, status and gutter; a local status override leaves the
 other treatments alone.
 
+The `>` next to a pane heading identifies where the keyboard acts. The footer
+changes with focus and keeps the scroll and pan keys visible at 26 columns.
+The title uses the existing theme's `surface` role and the footer uses
+`zdraw-help`. The application supplies the labels and owns the key bindings.
+
 This is an adoption example using existing interfaces. It adds no component API
 and does not promote the experimental treatments to a supported component family.
 The files and check results are fictional. No repository is read, no checks run,

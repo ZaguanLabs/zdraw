@@ -112,4 +112,9 @@ word_error 1 key abc 1
 # A full MiB is valid. All of it is one default word.
 check zdraw textword p "${huge[2,-1]}" 42
 [[ $p[previous_byte] == 0 && $p[next_byte] == 1048576 ]] || fail 'word byte limit'
+# Both stops are known early; the suffix still counts unescaped original bytes.
+check zdraw textword p $'a b\0é'"${huge[8,-1]}" 0
+[[ $p[previous_byte] == 0 && $p[next_byte] == 1 ]] || fail 'word suffix at byte limit'
+p=(sentinel yes)
+word_error 1 p $'a b\0é'"${huge[7,-1]}" 0
 print -r -- 'UNICODE EDIT PASS'

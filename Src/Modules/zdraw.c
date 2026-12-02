@@ -5672,6 +5672,27 @@ zccmd_textinfo(const char *nam, char **args)
 #ifdef MULTIBYTE_SUPPORT
     wide = 1;
 #endif
+    if (!grapheme) {
+        /* Printable ASCII occupies one column per byte. Keep the final
+         * character open so the normal loop can attach any following marks. */
+        while ((unsigned char)*str >= 32 && (unsigned char)*str <= 126)
+            str++;
+        bytes = str - args[1];
+        if (bytes > INT_MAX) {
+            zwarnnam(nam, "textinfo exceeds the column limit");
+            return 1;
+        }
+        if (bytes) {
+            total = (int)bytes;
+            have_base = group_width = 1;
+            width = total - 1;
+            if (width > budget) {
+                width = budget;
+                keeping = 0;
+            }
+            end = args[1] + width;
+        }
+    }
     MB_METACHARINIT();
     for (;;) {
         before = str;
@@ -5866,23 +5887,38 @@ zccmd_textpos(const char *nam, char **args)
 #ifdef ZDRAW_GRAPHEME
 /* Advance over one scalar in Zsh's metafied UTF-8. Keep controls, including
  * metafied NUL, and reject non-scalars even if libc accepts their encoding. */
-static int
-zdraw_word_read(const char **text)
+static inline int
+zdraw_word_decode(const char **text)
 {
+    unsigned char first = **text;
     wint_t wc;
-    int len = mb_metacharlenconv(*text, &wc);
-    unsigned int lo = 0, hi = sizeof(zdraw_word_ranges) / sizeof(zdraw_word_ranges[0]);
+    int len;
 
+    if (first < 0x80) {
+        ++*text;
+        return first;
+    }
+    len = mb_metacharlenconv(*text, &wc);
     if (len <= 0 || wc == WEOF || (unsigned int)wc > 0x10ffff ||
         (wc >= 0xd800 && wc <= 0xdfff))
         return -1;
     *text += len;
+    return (int)wc;
+}
+
+static int
+zdraw_word_props(unsigned int wc)
+{
+    unsigned int lo = 0, hi = sizeof(zdraw_word_ranges) / sizeof(zdraw_word_ranges[0]);
+
+    if (wc < sizeof(zdraw_word_ascii))
+        return zdraw_word_ascii[wc];
     while (lo < hi) {
         unsigned int mid = lo + (hi - lo) / 2;
         const struct zdraw_word_range *range = &zdraw_word_ranges[mid];
-        if ((unsigned int)wc < range->first)
+        if (wc < range->first)
             hi = mid;
-        else if ((unsigned int)wc > range->last)
+        else if (wc > range->last)
             lo = mid + 1;
         else
             return range->props;
@@ -5902,11 +5938,12 @@ static int
 zdraw_word_following(const char *text)
 {
     while (*text) {
-        int props = zdraw_word_read(&text);
-        if (props < 0)
+        int wc = zdraw_word_decode(&text), prop;
+        if (wc < 0)
             break;  /* The main scan reports the malformed suffix. */
-        if (!zdraw_word_ignored(props & ZDW_CLASS_MASK))
-            return props & ZDW_CLASS_MASK;
+        prop = zdraw_word_props(wc) & ZDW_CLASS_MASK;
+        if (!zdraw_word_ignored(prop))
+            return prop;
     }
     return ZDW_Other;
 }
@@ -6022,15 +6059,20 @@ zccmd_textword(const char *nam, char **args)
     MB_METACHARINIT();
     while (*text) {
         const char *start = text;
-        int props = zdraw_word_read(&text);
-        int right = props & ZDW_CLASS_MASK;
-        if (props < 0) {
+        int position = bytes, wc = zdraw_word_decode(&text), props, right;
+        if (wc < 0) {
             zwarnnam(nam, "textword expects valid UTF-8");
             return 1;
         }
-        if (next < 0 && zdraw_word_break(&state, props, text)) {
-            if (bytes < offset) previous = bytes;
-            if (bytes > offset) next = bytes;
+        bytes += text == start + 1 ? 1 : ztrsub(text, start);
+        /* Even after both stops are known, validate the entire suffix. */
+        if (next >= 0)
+            continue;
+        props = zdraw_word_props(wc);
+        right = props & ZDW_CLASS_MASK;
+        if (zdraw_word_break(&state, props, text)) {
+            if (position < offset) previous = position;
+            if (position > offset) next = position;
         }
         if (!zdraw_word_ignored(right)) {
             state.before = state.left;
@@ -6038,7 +6080,6 @@ zccmd_textword(const char *nam, char **args)
             state.ri_odd = right == ZDW_Regional_Indicator && !state.ri_odd;
         }
         state.raw_left = right;
-        bytes += ztrsub(text, start);
     }
     if (offset > bytes) {
         zwarnnam(nam, "textword offset is past the end of the text");

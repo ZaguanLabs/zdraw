@@ -1,5 +1,9 @@
 # Performance benchmarks
 
+The [2026-12-02 investigation](performance-2026-12-02.md) profiles text queries
+and companion rendering, measures three optimizations, and records terminal
+review and follow-up experiments.
+
 The [2026-11-13 performance and reliability sweep](performance-2026-11-13.md)
 records a further style-resolution improvement, lifecycle stress with leak
 checking, generated compatibility comparisons, prepared-row break-even costs,

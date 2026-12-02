@@ -5,6 +5,7 @@ setopt errexit nounset
 module_path=("$1")
 typeset workload=$2 report_fd=$4 text key
 typeset -i iterations=$3 i reuse=0 draw_index generation=0
+typeset -i word_offset
 typeset -A result
 typeset -F 9 SECONDS elapsed
 zmodload zdraw
@@ -13,9 +14,23 @@ zdraw init
   zdraw addwin sample 20 70 0 0
   text=${(pl:64::abcdefgh:):-}
   case $workload in
+    word-short) text="  local branch='main'; build_case=1234" ;;
+    word-long-*) text=${(pl:8192::local branch=main; build_case=1234 :):-} ;;
+    word-unicode-*)
+      typeset fragment=$'local branch=cafe\u0301; label=界; note=👩‍🔬\n'
+      text=''
+      for (( i=0; i<180; i++ )); do text+=$fragment; done ;;
     *distinct*) text='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!?' ;;
     *unicode*) text='界é界é界é界é界é界é界é界é' ;;
     *long*) text=${(pl:8192::abcdefgh:):-} ;;
+  esac
+  case $workload in
+    word-*-end)
+      () {
+        setopt localoptions nomultibyte
+        word_offset=$((${#text}-15))
+      } ;;
+    word-*) word_offset=7 ;;
   esac
   zdraw attr sample red/black blue/black default/default
   zdraw prepare ready bold,red/black abcdefghijklmnop
@@ -51,6 +66,7 @@ zdraw init
       grapheme*) zdraw textinfo result "$text" 32 grapheme ;;
       safe-query*) zdraw textinfo result "$text" 32 unicode-17.0.0-egc-wcwidth-sum-attach-zero ;;
       wrap*) zdraw textwrap result "$text" 32 ;;
+      word-*) zdraw textword result "$text" "$word_offset" ;;
       spans*) zdraw spans sample 0 0 bold,red/black "$text" ;;
       clip*) zdraw spansclip sample 0 0 8 bold,red/black "$text" ;;
       safe-spans*) zdraw spans sample 0 0 policy=unicode-17.0.0-egc-wcwidth-sum-attach-zero bold,red/black "$text" ;;

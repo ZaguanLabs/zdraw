@@ -15,6 +15,7 @@ class ReviewCompositionTests(unittest.TestCase):
             f = s.advance()
             self.assertEqual(f[3:6], ['2', 'working', 'list'])
             self.assertIn('58%', self.screen(f))
+            self.assertIn('> FILES', self.screen(f))
             f = s.advance(b'j')
             self.assertEqual(f[3:5], ['3', 'failed'])
             self.assertIn('! Failed', self.screen(f))
@@ -27,7 +28,9 @@ class ReviewCompositionTests(unittest.TestCase):
             self.assertEqual(f[3:5], ['1', 'done'])
             self.assertIn('100%', self.screen(f))
             s.advance(b'j')
-            s.advance(b'\t')
+            f = s.advance(b'\t')
+            self.assertIn('> CHECK & CHANGES', self.screen(f))
+            self.assertNotIn('> FILES', self.screen(f))
             f = s.advance(size=(14, 38))
             self.assertEqual(f[5], 'detail')
             self.assertEqual(f[8], 'single')
@@ -104,6 +107,8 @@ class ReviewCompositionTests(unittest.TestCase):
             self.assertEqual(f[12:15], ['1', '0', '2'])
             self.assertIn('* Working', self.screen(f))
             self.assertIn('58%', self.screen(f))
+            for label in ('> CHECK & CHANGES', 'j/k rows', 'h/l pan', '? keys', 'q quit'):
+                self.assertIn(label, self.screen(f))
             # A short terminal keeps compact status even with the preference off.
             s.advance(b'c')
             f = s.advance(b'c')

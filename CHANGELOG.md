@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.6 — 2026-12-02
+
+- Speed up `zdraw textword` by using a generated ASCII property table and
+  skipping Unicode property lookup after finding both boundaries. The query
+  still validates the full input and counts original UTF-8 bytes. Long ASCII
+  and mixed UTF-8 fixtures ran 1.6–3.9× faster.
+- Measure the leading printable ASCII run directly in `zdraw textinfo` while
+  preserving combining marks at the clipping boundary. The 8 KiB ASCII
+  fixture went from 44.7 to 28.8 µs per call.
+- Count document source bytes without switching locale. With the `textinfo`
+  change, document reflow and drawing took 5–10% less time per frame in the
+  measured fixtures. The document guide shows how to reuse compiled lines
+  during scrolling and height-only resize.
+- Give the review example a visible keyboard focus marker and keep scroll,
+  pan, help, and quit hints available at 26 columns. Refresh the xterm
+  captures for wide, narrow, light, dark, and monochrome views.
+
+All 194 tests passed with each matching Zsh 5.8 and 5.9.2 build on Linux.
+See the [profiling report](benchmarks/performance-2026-12-02.md) for the
+timings, compatibility checks, and reproduction commands.
+
 ## 0.1.5 — 2026-11-29
 
 - Add `zdraw textword` for moving a caret, extending a selection, or deleting

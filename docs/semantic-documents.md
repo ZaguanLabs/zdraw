@@ -82,6 +82,12 @@ leave the reading position unchanged. An unknown named anchor fails atomically.
 The viewport clamps to the final full page, so an anchor near the end may appear
 below the top row. Zero visible rows is accepted for temporarily hidden views.
 
+After a scroll, draw the retained document. For a height-only resize, call
+`zdraw-document-scroll visible-rows keep` before drawing. Both operations reuse
+the compiled lines. In the fixed-width scroll benchmark, the large fixture took
+3.34 ms per frame of scroll and draw work, compared with 6.56 ms when it reflowed
+on every scroll. [Benchmark and reader pattern](../benchmarks/performance-2026-12-02.md#document-reflow-and-drawing).
+
 `zdraw-document-reflow columns` recompiles retained source and maps the old top
 row's block and source byte to a new row. It replaces the document only after
 successful compilation. Call `scroll visible-rows keep` afterward to clamp for a

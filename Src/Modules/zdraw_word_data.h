@@ -48,22 +48,18 @@
 #define ZDW_CLASS_MASK 31
 #define ZDW_PICTOGRAPHIC 32
 enum zdraw_wb { ZDW_Other, ZDW_CR, ZDW_LF, ZDW_Newline, ZDW_Extend, ZDW_ZWJ, ZDW_Regional_Indicator, ZDW_Format, ZDW_Katakana, ZDW_Hebrew_Letter, ZDW_ALetter, ZDW_Single_Quote, ZDW_Double_Quote, ZDW_MidNumLet, ZDW_MidLetter, ZDW_MidNum, ZDW_Numeric, ZDW_ExtendNumLet, ZDW_WSegSpace };
+static const unsigned char zdraw_word_ascii[128] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3, 1, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    18, 0, 12, 0, 0, 0, 0, 11, 0, 0, 0, 0, 15, 0, 13, 0,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 14, 15, 0, 0, 0, 0,
+    0, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
+    10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 0, 0, 0, 0, 17,
+    0, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
+    10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 0, 0, 0, 0, 0,
+};
 struct zdraw_word_range { unsigned int first, last; unsigned char props; };
 static const struct zdraw_word_range zdraw_word_ranges[] = {
-    {0xa, 0xa, 2},
-    {0xb, 0xc, 3},
-    {0xd, 0xd, 1},
-    {0x20, 0x20, 18},
-    {0x22, 0x22, 12},
-    {0x27, 0x27, 11},
-    {0x2c, 0x2c, 15},
-    {0x2e, 0x2e, 13},
-    {0x30, 0x39, 16},
-    {0x3a, 0x3a, 14},
-    {0x3b, 0x3b, 15},
-    {0x41, 0x5a, 10},
-    {0x5f, 0x5f, 17},
-    {0x61, 0x7a, 10},
     {0x85, 0x85, 3},
     {0xa9, 0xa9, 32},
     {0xaa, 0xaa, 10},

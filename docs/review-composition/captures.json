@@ -1,9 +1,9 @@
 {
   "format": "zdraw-review-composition-captures-1",
-  "platform": "Linux-6.18.44-desktop-1.mga10-x86_64-with-glibc2.42",
-  "captured_at": "2026-09-11T14:18:29.002432+00:00",
-  "source_sha256": "382abaf83d167dbff031743dda224c0186364ca953c69fbc3d9d31ae3abca670",
-  "module_sha256": "62e7d56a14659839d0cb2b97ed87179723c8421d2d233d7938581124a8fb8228",
+  "platform": "Linux-6.18.60-desktop-1.mga10-x86_64-with-glibc2.42",
+  "captured_at": "2026-12-02T12:49:56.091691+00:00",
+  "source_sha256": "eb30b357df39a19f7a674a22c6a8cf415dddd631d6c604dfcebe3c4a69928b62",
+  "module_sha256": "03824be93648df87b50b9f807dfc7d77d707babcfc6cb827109abb4847566e03",
   "xterm": "XTerm(407)",
   "shell": "zsh 5.9.2 (x86_64-pc-linux-gnu)",
   "font": "DejaVu Sans Mono 11",

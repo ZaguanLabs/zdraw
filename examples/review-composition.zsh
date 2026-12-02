@@ -102,7 +102,9 @@ function review-render {
     zdraw refresh stdscr
     return
   fi
-  zdraw-label stdscr 0 0 "$columns" 'REVIEW / terminal ownership' normal fg=accent bg=canvas bold || return
+  local heading=' REVIEW / terminal ownership'
+  (( columns<28 )) && heading=' REVIEW / terminal'
+  zdraw-label stdscr 0 0 "$columns" "$heading" normal fg=text bg=surface bold || return
   layout_mode=tiny
   if (( rows<11 || columns<26 )); then
     (( rows>1 )) && zdraw-label stdscr 1 0 "$columns" 'q quit; resize to review' normal bg=canvas
@@ -116,8 +118,10 @@ function review-render {
   if (( !empty )); then
     for (( i=1; i<=${#titles}; i++ )); do items+=("$titles[$i]" "$summaries[$i]"); done
   fi
+  local list_title='  FILES' detail_title='  CHECK & CHANGES'
+  if [[ $focus == list ]]; then list_title='> FILES'; else detail_title='> CHECK & CHANGES'; fi
   zdraw-linked-detail stdscr 2 1 "$((rows-5))" "$((columns-2))" "$focus" \
-    list-title='FILES' detail-title='CHANGE / CHECK' item-gap=0 "glyphs=$glyphs" -- "${items[@]}" || return
+    "list-title=$list_title" "detail-title=$detail_title" item-gap=0 "glyphs=$glyphs" -- "${items[@]}" || return
   # Save the returned rectangle before calling another helper that uses reply.
   body=("${reply[@]}") visible=$zdraw_ui_link[visible] layout_mode=$zdraw_ui_link[mode]
   selected=$zdraw_ui_list[selected]
@@ -143,10 +147,14 @@ function review-render {
       zdraw-label stdscr "$((body[1]+1))" "$body[2]" "$body[4]" 'Press e to restore sample files.' normal fg=muted bg=canvas || return
     fi
   fi
-  local hint='j/k files'
-  [[ $focus == detail ]] && hint='j/k rows; h/l pan; 0 left'
-  zdraw-label stdscr "$((rows-2))" 1 "$((columns-2))" "Tab pane; $hint" normal fg=muted bg=canvas || return
-  zdraw-help stdscr "$((rows-1))" 1 "$((columns-2))" normal -- q quit '?' keys c compact t theme v status m mono e empty || return
+  local -a navigation=(Tab pane j/k files)
+  if [[ $focus == detail ]]; then
+    navigation=(Tab pane j/k rows h/l pan 0 left)
+    # Keep both directions of movement visible at the minimum review width.
+    (( columns<29 )) && navigation=(Tab '' j/k rows h/l pan)
+  fi
+  zdraw-help stdscr "$((rows-2))" 1 "$((columns-2))" normal -- "${navigation[@]}" || return
+  zdraw-help stdscr "$((rows-1))" 1 "$((columns-2))" normal -- '?' keys q quit c compact t theme v status m mono e empty || return
   zdraw refresh stdscr
 }
 

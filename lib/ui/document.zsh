@@ -3,7 +3,7 @@
 # These helpers populate scratch state owned by the document compiler.
 function _zdraw_ui_document_bytes {
   emulate -L zsh
-  local LC_ALL=C
+  unsetopt multibyte
   REPLY=${#1}
 }
 
