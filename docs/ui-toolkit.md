@@ -16,6 +16,10 @@ This is the first implementation from the
 arguments and arrays for a Tailwind-inspired workflow: share a theme, combine
 utilities into reusable variants, and override individual instances.
 
+The experimental [inline-values companion](inline-values.md) places focusable
+values inside wrapping prose and returns their cell positions. The calendar and
+score examples link these values to a second editable view.
+
 ## Try the gallery
 
 After the [reproducible build](building.md#build-and-test), run from the

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.7 — 2026-12-03
+
+- Play a 16-step drum pattern visually in [Orbit](examples/orbit.zsh). Toggle
+  a hit to reshape a ring, then switch to pads with the same step selected.
+  The example includes keyboard editing, monochrome and ASCII treatments.
+- Embed named, focusable values in a sentence with the experimental
+  [inline-values companion](docs/inline-values.md). It wraps text and reports
+  the cells each value occupies. The retention calendar and rhythm score use
+  the same helper to edit a value from either the sentence or a second view.
+- Follow a filename through normalization and filtering in the
+  [pipeline inspector](docs/recipes/pipeline-inspector.md). Jump from a name
+  collision to the record that claimed the destination.
+- Use the [cell-history inspector](docs/recording-and-restoration.md#inspect-a-cells-history)
+  to follow a wide character through paste and resize, then compare the
+  recorded frames and events with a fresh local replay.
+
+All 204 tests passed on Linux with matching Zsh 5.8 and 5.9.2 builds.
+
 ## 0.1.6 — 2026-12-02
 
 - Speed up `zdraw textword` by using a generated ASCII property table and

@@ -38,6 +38,77 @@ and ncurses 6.5. A changed feature set, locale, curses version, terminfo databas
 recipe can produce a context or frame mismatch; capture a baseline on the intended
 configuration. A mismatch is evidence to review, not permission to replace it.
 
+## Inspect a cell's history
+
+After the [normal build](building.md), run the read-only inspector in a UTF-8
+terminal with the matching shell and Python 3.9 or later.
+
+```sh
+.build/zsh/Src/zsh -df examples/cell-history.zsh
+```
+
+The example opens the saved form recording at step 9, with the display name
+selected at row 4, column 3 (zero-based). At startup it also runs the bundled
+form recipe once in a separate PTY using the recording's original actions,
+geometry and environment. The viewer reads its own terminal. Its comparison
+uses that fresh run, so results can vary with the local build. If the replay
+fails, the saved history remains available and the comparison shows its status.
+
+![The selected name beside its history at step 5 in an 80-column xterm](cell-history/form-wide.png)
+
+| Key | Action |
+| --- | --- |
+| Arrows or `h j k l` | Select a recorded coordinate. Either column of the wide name character selects the glyph. |
+| `,` or `.` | Move one recorded step backward or forward, including events that leave the glyph unchanged. |
+| `[` or `]` | Jump to the preceding or following step where the text at that coordinate changed. Step 0 is the initial state. |
+| Tab | Below 72 columns, switch between the form and the event history at the same coordinate and step. |
+| `c` | Open or close the local replay comparison. Use `j` and `k` to scroll. |
+| `q` or Escape | Quit. |
+
+**When did the name first appear?** Press `[` twice. Step 8 shows a space
+after the recorded form shrank. Step 5 shows `界` when the paste ended.
+Press `,` to inspect step 4. The last two UTF-8 bytes (`95 8c`) had already
+arrived and the selected cell was still a space. Step 3 carries the first
+byte (`e7`). In the 38-column layout, Tab brings that sequence into view.
+
+![The two paste chunks and the selected paste-end event in a 38-column xterm](cell-history/history-narrow.png)
+
+**Why did the replay report a difference?** Press `c`. On the tested build,
+every frame and event matched. The comparison found four extra compiled
+features in the fresh run. A plus marks a local addition and a minus marks a
+removal relative to the recording. The same key returns to the selected cell.
+
+![Local replay comparison showing matching frames and events and four added capabilities](cell-history/local-comparison.png)
+
+The form pane displays recorded glyphs in monochrome and highlights the selected
+cell. Each history entry pairs the observed event with that coordinate's text
+after presentation. A space is a recorded blank. `outside` means the frame
+does not contain that coordinate, including after exit. Cell jumps follow text
+and presence. The replay comparison checks complete logical frames, including
+geometry, cursor, colors and attributes. Navigation is by presentation step;
+the recording contains no elapsed time between actions or application call stack.
+
+### Experiment results
+
+Both the existing command-line replay plus a query of the saved JSON and the
+inspector produced the answers above. The CLI identified a step-0 context
+difference. Recovering the reason from its report required decoding and
+comparing the two hex feature lists. Querying the JSON directly found the first
+appearance of the glyph in about 3 ms with a prepared Python expression. A fresh
+command-line replay plus context decoding took about 2 seconds. Opening the
+viewer, including its fresh replay and xterm startup, also took about 2 seconds.
+Once open, the two questions took two change jumps and one comparison key.
+These are scripted observations on one Linux x86-64 workstation. Human
+time-to-answer and comparative usability remain unmeasured.
+
+The captures use xterm 407 on Xvfb, DejaVu Sans Mono 11 with Unifont for wide
+text, Zsh 5.9.2, ncurses 6.5 and `C.UTF-8`. The two terminal configurations
+were 80×24 (`xterm-256color`) and 38×16 (`vt100`). The independent
+[PTY test](../tests/test_cell_history.py) exercises live resize through both
+layouts and the minimum-size prompt, verifies continuation-column selection,
+and checks terminal mode restoration. This experiment is scoped to the bundled
+form and its dense, single-character logical readback.
+
 ## Interaction format and timing
 
 The JSON object has exactly these fields:

@@ -1,6 +1,6 @@
 # zdraw
 
-**Version: 0.1.6** · [Release notes](CHANGELOG.md)
+**Version: 0.1.7** · [Release notes](CHANGELOG.md)
 
 Build text-and-cell terminal interfaces in Zsh: styled panels, scrolling lists
 and tables, editable forms, and responsive layouts. Choose the companion
@@ -72,6 +72,17 @@ compatible fixes increment the patch version. Explicitly experimental APIs
 remain provisional.
 
 ## Try the components
+
+**Orbit** draws the same 16-step drum pattern as concentric rings and a bank of
+pads. Press Space to start the visual playhead, `x` to toggle a hit and `v` to
+switch views while keeping your place. Use Tab to select a voice, `h` and `l`
+to move a step, and `q` to quit. Pass `--ascii` for plain character marks.
+
+```sh
+.build/zsh/Src/zsh -df examples/orbit.zsh
+```
+
+![Editing a beat in Orbit and switching to the pad view in xterm](docs/orbit/orbit-and-pads.gif)
 
 Start with [Choose and combine TUI pieces](docs/choose-and-combine.md) to select
 a treatment by its purpose, appearance and space requirements. The review
@@ -156,6 +167,9 @@ application that handles resize and render failures.
 | Track simultaneous held keys with explicit fallback and cleanup | [Held-key inspector](docs/enhanced-input.md#held-key-inspector-r3) |
 | Use native drawing and input operations | [Native API guide](docs/native-api.md), [Zsh module manual](Doc/Zsh/mod_zdraw.yo) |
 | Check terminal support | [Capabilities](docs/capabilities.md), [tested configurations](docs/portability/README.md) |
+| Embed editable values in prose and link them to a calendar or score | [Experimental inline values](docs/inline-values.md) |
+| Trace a missing release filename across three Zsh stages | [Pipeline inspector](docs/recipes/pipeline-inspector.md) |
+| Follow a recorded form cell through paste and resize | [Cell-history inspector](docs/recording-and-restoration.md#inspect-a-cells-history) |
 | Verify appearance and performance | [Visual regression](docs/visual-regression.md), [benchmarks](benchmarks/README.md) |
 
 ## Licence

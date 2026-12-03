@@ -22,6 +22,14 @@ test: build
 	"$(ZSH_BIN)" -dfn benchmarks/raster.zsh
 	"$(ZSH_BIN)" -dfn benchmarks/raster-rectangles.zsh
 	"$(ZSH_BIN)" -dfn benchmarks/raster-reference.zsh
+	"$(ZSH_BIN)" -dfn lib/zdraw-inline-values.zsh
+	"$(ZSH_BIN)" -dfn examples/retention-calendar.zsh
+	"$(ZSH_BIN)" -dfn examples/orbit.zsh
+	"$(ZSH_BIN)" -dfn examples/rhythm-score.zsh
+	"$(ZSH_BIN)" -dfn tests/inline-values.zsh
+	"$(ZSH_BIN)" -dfn examples/cell-history.zsh
+	"$(ZSH_BIN)" -dfn examples/pipeline-inspector.zsh
+	"$(ZSH_BIN)" -dfn tests/pipeline-inspector.zsh
 	"$(ZSH_BIN)" -dfn examples/review-composition.zsh
 	"$(ZSH_BIN)" -dfn tests/review-composition.zsh
 	"$(ZSH_BIN)" -dfn examples/components/status-strip.zsh

@@ -28,6 +28,15 @@ remain bounded ways to display data; they are not a route into image rendering.
 
 ## The hard stop
 
+### Bounded experiment: editable inline values, 2026-12-03
+
+The [inline-values experiment](inline-values.md) covers an optional Zsh
+companion for wrapping named controls with prose and locating a control by
+its rendered cells. A retention calendar and a visual rhythm score exercise the
+same contract. The task ends at these two examples, validation and terminal
+comparison. Applications own edits, input and commits. The general quality bar
+still applies before supported promotion.
+
 ### Bounded task: Unicode word boundaries, 2026-11-29
 
 The maintainer approved a headless query for word movement in UTF-8 source
